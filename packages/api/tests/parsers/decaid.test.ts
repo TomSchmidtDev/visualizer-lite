@@ -61,7 +61,7 @@ describe('parseDecaidShot', () => {
     expect(result.grinderModel).toBe('Timemore Sculptor 078S')
     expect(result.grinderSetting).toBe('2')
     expect(result.espressoNotes).toBe('Bright and sweet')
-    expect(result.espressoEnjoyment).toBe(8)
+    expect(result.espressoEnjoyment).toBe(80) // Decaid 0-10 -> our 0-100
     expect(result.barista).toBe('Schmidt')
     expect(result.beanBrand).toBe('Gardelli')
     expect(result.beanType).toBe('Ethiopia Guji Hambela')
@@ -161,5 +161,20 @@ describe('parseDecaidShot', () => {
     const result = parseDecaidShot(sampleShot({ measurements: [] }))
     expect(result.shotData.timeframe).toEqual([])
     expect(result.duration).toBeNull()
+  })
+})
+
+describe('parseDecaidShot enjoyment scale', () => {
+  const enjoyment = (value: unknown) =>
+    parseDecaidShot(JSON.stringify({ annotations: { enjoyment: value } })).espressoEnjoyment
+
+  it.each([
+    [7.5, 75],
+    [10, 100],
+    [85, 85],     // older Decaid versions stored de1app's 0-100 scale
+    [0, null],    // 0 means "not rated"
+    [null, null],
+  ])('maps %s to %s', (raw, expected) => {
+    expect(enjoyment(raw)).toBe(expected)
   })
 })

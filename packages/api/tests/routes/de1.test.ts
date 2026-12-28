@@ -3,6 +3,12 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, vi, afterEach } 
 import { buildServer } from '../../src/server.js'
 import { prisma } from '../../src/db.js'
 
+// Machine requests go through machineGet (node:http, see machineHttp.ts); route
+// them to the fetch stubs below. The real transport is covered in machineHttp.test.ts.
+vi.mock('../../src/services/machineHttp.js', () => ({
+  machineGet: (url: string, opts: RequestInit) => globalThis.fetch(url, opts),
+}))
+
 type App = Awaited<ReturnType<typeof buildServer>>
 let app: App
 let cookie: string

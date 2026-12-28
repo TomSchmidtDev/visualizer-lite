@@ -10,6 +10,12 @@ import {
   fetchAndImportShot,
 } from '../../src/services/de1Service.js'
 
+// Machine requests go through machineGet (node:http, see machineHttp.ts); route
+// them to the fetch stubs below. The real transport is covered in machineHttp.test.ts.
+vi.mock('../../src/services/machineHttp.js', () => ({
+  machineGet: (url: string, opts: RequestInit) => globalThis.fetch(url, opts),
+}))
+
 const BASE = 'http://192.168.1.1:8888'
 
 function makeFetch(responses: Record<string, { ok: boolean; status: number; body: string }>) {
