@@ -15,7 +15,8 @@ permissions:
   contents: read
 
 env:
-  IMAGE: ghcr.io/${{ github.repository }}
+  # Hardcoded: image names must be lowercase, github.repository is not
+  IMAGE: ghcr.io/tomschmidtdev/visualizer-lite
 
 jobs:
   # ── 1. Secret scan (gate) ───────────────────────────────────────────────
