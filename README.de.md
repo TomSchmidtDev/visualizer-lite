@@ -255,6 +255,8 @@ Funktioniert mit allen drei Apps auf dem Tablet — Visualizer Lite erkennt auto
 
 de1app/Decenza und Decaid laufen üblicherweise auf unterschiedlichen Standard-Ports (`8888` bzw. `8080`). Antwortet der konfigurierte Port nicht, versucht Visualizer Lite automatisch den jeweils anderen — und speichert die korrigierte URL, sobald sie funktioniert, sodass die Einstellung nach einem Wechsel der Tablet-Software nicht manuell angepasst werden muss.
 
+Aktuelle Decaid-Versionen antworten nur auf ihre IP-Adresse, `localhost` und `.local`-Namen. Wird das Tablet über einen anderen Hostnamen angesprochen (z.B. `tablet.fritz.box`), entweder die IP-Adresse eintragen oder den Namen in Decaid unter *Settings > Security > Allowed host names* freigeben.
+
 **Einstellungen → Direktimport** in Visualizer Lite öffnen, einen Datumsbereich festlegen und den Import starten. Die App streamt die Ergebnisse live und speichert das Datum des letzten erfolgreichen Imports — beim nächsten Öffnen der Einstellungen ist das Startdatum bereits vorausgefüllt, sodass ein Aufholimport mit einem Klick gestartet werden kann.
 
 > **Visualizer Lite parallel zum offiziellen Visualizer nutzen:** Wer den Direktimport statt des automatischen Uploads verwendet, kann das *Upload to Visualizer*-Plugin auf dem Tablet weiterhin so konfigurieren, dass Shots wie gewohnt an [visualizer.coffee](https://visualizer.coffee) gesendet werden — beide sind vollständig unabhängig voneinander. So lassen sich beide Dienste parallel betreiben: die Community-Funktionen von visualizer.coffee und die lokale Historie in Visualizer Lite.

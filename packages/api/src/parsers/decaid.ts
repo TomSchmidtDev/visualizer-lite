@@ -103,9 +103,11 @@ export function parseDecaidShot(content: string): ParsedShot {
   const clockMs = parseInstantMs(data.timestamp)
   const clock = !isNaN(clockMs) ? Math.floor(clockMs / 1000) : Math.floor(Date.now() / 1000)
 
+  // Decaid rates 0-10, we store 0-100 like de1app/Visualizer. Values above 10 can
+  // only come from older Decaid versions that still used the 0-100 scale.
   const enjoymentRaw = num(annotations.enjoyment)
   const espressoEnjoyment = enjoymentRaw != null && enjoymentRaw !== 0
-    ? Math.round(enjoymentRaw)
+    ? Math.round(enjoymentRaw <= 10 ? enjoymentRaw * 10 : enjoymentRaw)
     : null
 
   return {

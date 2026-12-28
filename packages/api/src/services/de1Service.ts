@@ -4,6 +4,7 @@ import { prisma } from '../db.js'
 import { parseDecentShot } from '../parsers/decent.js'
 import { parseDecaidShot } from '../parsers/decaid.js'
 import { saveFile } from './fileStorage.js'
+import { machineGet } from './machineHttp.js'
 
 export interface MachineShotInfo {
   filename: string
@@ -31,7 +32,7 @@ interface ProbeResult {
 
 async function probeDe1App(base: string): Promise<ProbeResult> {
   try {
-    const res = await fetch(`${base}/api/shot/`, { signal: AbortSignal.timeout(5000) })
+    const res = await machineGet(`${base}/api/shot/`, { signal: AbortSignal.timeout(5000) })
     if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` }
     const body = await res.json()
     const ok = Array.isArray(body) && (body.length === 0 || typeof body[0] === 'string')
@@ -43,7 +44,7 @@ async function probeDe1App(base: string): Promise<ProbeResult> {
 
 async function probeDecenza(base: string): Promise<ProbeResult> {
   try {
-    const res = await fetch(`${base}/api/shots`, { signal: AbortSignal.timeout(5000) })
+    const res = await machineGet(`${base}/api/shots`, { signal: AbortSignal.timeout(5000) })
     if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` }
     const body = await res.json()
     const ok = Array.isArray(body) && (body.length === 0 || (typeof body[0] === 'object' && body[0] !== null && 'id' in body[0]))
@@ -55,7 +56,7 @@ async function probeDecenza(base: string): Promise<ProbeResult> {
 
 async function probeDecaid(base: string): Promise<ProbeResult> {
   try {
-    const res = await fetch(`${base}/api/v1/shots?limit=1`, { signal: AbortSignal.timeout(5000) })
+    const res = await machineGet(`${base}/api/v1/shots?limit=1`, { signal: AbortSignal.timeout(5000) })
     if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` }
     const body = await res.json()
     const ok = body !== null && typeof body === 'object'
@@ -171,7 +172,7 @@ export async function resolveMachineConnection(
  */
 export async function fetchShotList(de1Url: string): Promise<string[]> {
   const base = de1Url.replace(/\/+$/, '')
-  const res = await fetch(`${base}/api/shot/`, {
+  const res = await machineGet(`${base}/api/shot/`, {
     signal: AbortSignal.timeout(5000),
   })
   if (!res.ok) throw new Error(`DE1 returned HTTP ${res.status}`)
@@ -232,7 +233,7 @@ function parseOptionalDate(s: string | null | undefined): Date | null {
  */
 async function fetchShotContent(base: string, filename: string): Promise<string> {
   try {
-    const v2Res = await fetch(`${base}/api/v2/shot/${filename}`, {
+    const v2Res = await machineGet(`${base}/api/v2/shot/${filename}`, {
       signal: AbortSignal.timeout(10000),
     })
     if (v2Res.ok) return v2Res.text()
@@ -245,7 +246,7 @@ async function fetchShotContent(base: string, filename: string): Promise<string>
     console.warn(`DE1 import: ${filename}: v2 error (${reason}), falling back to v1`)
   }
 
-  const v1Res = await fetch(`${base}/api/shot/${filename}`, {
+  const v1Res = await machineGet(`${base}/api/shot/${filename}`, {
     signal: AbortSignal.timeout(10000),
   })
   if (!v1Res.ok) throw new Error(`DE1 returned HTTP ${v1Res.status} for ${filename}`)
@@ -260,7 +261,7 @@ interface DecenzaShotSummary {
 /** Fetch the raw shot list from a Decenza machine's GET /api/shots. */
 export async function fetchDecenzaShotList(de1Url: string): Promise<DecenzaShotSummary[]> {
   const base = de1Url.replace(/\/+$/, '')
-  const res = await fetch(`${base}/api/shots`, {
+  const res = await machineGet(`${base}/api/shots`, {
     signal: AbortSignal.timeout(5000),
   })
   if (!res.ok) throw new Error(`Decenza returned HTTP ${res.status}`)
@@ -269,7 +270,7 @@ export async function fetchDecenzaShotList(de1Url: string): Promise<DecenzaShotS
 
 /** Fetch a shot's Visualizer-format JSON from a Decenza machine. */
 async function fetchDecenzaShotContent(base: string, id: string): Promise<string> {
-  const res = await fetch(`${base}/shot/${encodeURIComponent(id)}/shot.json`, {
+  const res = await machineGet(`${base}/shot/${encodeURIComponent(id)}/shot.json`, {
     signal: AbortSignal.timeout(10000),
   })
   if (!res.ok) throw new Error(`Decenza returned HTTP ${res.status} for shot ${id}`)
@@ -312,7 +313,7 @@ interface DecaidShotPage {
  * server-side even for summaries) — 30s leaves comfortable margin.
  */
 async function fetchDecaidShotPage(base: string, limit: number, offset: number): Promise<DecaidShotPage> {
-  const res = await fetch(`${base}/api/v1/shots?limit=${limit}&offset=${offset}&orderBy=timestamp&order=desc`, {
+  const res = await machineGet(`${base}/api/v1/shots?limit=${limit}&offset=${offset}&orderBy=timestamp&order=desc`, {
     signal: AbortSignal.timeout(30000),
   })
   if (!res.ok) throw new Error(`Decaid returned HTTP ${res.status}`)
@@ -363,7 +364,7 @@ export async function fetchDecaidShotList(de1Url: string, dateFromHint?: string)
 
 /** Fetch a shot's full record (including measurements) from a Decaid machine. */
 async function fetchDecaidShotContent(base: string, id: string): Promise<string> {
-  const res = await fetch(`${base}/api/v1/shots/${encodeURIComponent(id)}`, {
+  const res = await machineGet(`${base}/api/v1/shots/${encodeURIComponent(id)}`, {
     signal: AbortSignal.timeout(10000),
   })
   if (!res.ok) throw new Error(`Decaid returned HTTP ${res.status} for shot ${id}`)
