@@ -3,37 +3,148 @@ name: Release
 on:
   release:
     types: [published]
+  # Dry run: build and smoke-test both images when something that can break
+  # the image build changes. Nothing is pushed or published.
+  pull_request:
+    paths:
+      - Dockerfile
+      - package-lock.json
+      - .github/workflows/release.yml
 
 permissions:
-  contents: write   # upload release assets
-  packages: write   # push to ghcr.io
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
 
 jobs:
-  release:
+  # ── 1. Secret scan (gate) ───────────────────────────────────────────────
+  scan:
     runs-on: ubuntu-latest
-
     steps:
-      # ── 1. Checkout ──────────────────────────────────────────────────────
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0   # gitleaks needs full history
 
-      # ── 2. Secret scan (gate) ─────────────────────────────────────────
       - name: Secret scan
         run: |
           curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v8.24.0/gitleaks_8.24.0_linux_x64.tar.gz" \
             | tar -xz -C /usr/local/bin gitleaks
           gitleaks detect --source . --redact
 
-      # ── 3. Docker setup ───────────────────────────────────────────────
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+  # ── 2. Build each architecture on a native runner ───────────────────────
+  # No QEMU: under arm64 emulation Node.js 26 corrupts data while building
+  # (`prisma generate` fails with "Unable to parse JSON").
+  build:
+    needs: scan
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write   # push to ghcr.io
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      # ── 4. Login to ghcr.io ───────────────────────────────────────────
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+
+      - name: Export image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=docker,dest=/tmp/visualizer-lite-${{ matrix.arch }}.tar
+          tags: visualizer-lite:${{ github.event.release.tag_name || 'pr' }}
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+
+      - name: Smoke test
+        run: |
+          docker load -i /tmp/visualizer-lite-${{ matrix.arch }}.tar
+          docker run -d --name smoke -p 3000:3000 --tmpfs /data \
+            -e VL_USERNAME=smoke -e VL_PASSWORD=smoke-pass-123 \
+            -e VL_SESSION_SECRET="$(openssl rand -hex 32)" \
+            visualizer-lite:${{ github.event.release.tag_name || 'pr' }}
+          for _ in $(seq 30); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 1; done
+          docker exec smoke node -p 'process.version + " " + process.arch'
+          curl -sSf -H 'content-type: application/json' \
+            -d '{"username":"smoke","password":"smoke-pass-123"}' http://localhost:3000/api/auth/login \
+            || { docker logs smoke; exit 1; }
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'release'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Pushed untagged; the publish job combines both into the tagged manifest
+      - name: Push image by digest
+        if: github.event_name == 'release'
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          # Attestations would add extra registry versions per release and break the
+          # 3-versions-per-release assumption in cleanup-ghcr.yml
+          provenance: false
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.arch }}
+
+      - name: Collect release files
+        if: github.event_name == 'release'
+        run: |
+          mkdir /tmp/out
+          gzip -c /tmp/visualizer-lite-${{ matrix.arch }}.tar > /tmp/out/visualizer-lite-${{ matrix.arch }}.tar.gz
+          echo "${{ steps.push.outputs.digest }}" > /tmp/out/${{ matrix.arch }}.digest
+
+      - name: Hand over to publish job
+        if: github.event_name == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.arch }}
+          path: /tmp/out
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  # ── 3. Publish manifest and release assets once both builds succeeded ───
+  publish:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # upload release assets
+      packages: write   # push to ghcr.io
+    steps:
+      - name: Download build results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: /tmp/out
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
@@ -41,60 +152,26 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # ── 5. Compute image tags ─────────────────────────────────────────
-      - name: Extract metadata
+      - name: Compute image tags
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ${{ env.IMAGE }}
           tags: |
             type=semver,pattern={{version}}
             type=raw,value=latest,enable=${{ github.event.release.prerelease == false }}
 
-      # ── 6. Build & push multi-arch manifest to ghcr.io ───────────────
-      - name: Build and push multi-arch image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Create multi-arch manifest
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          args=()
+          while read -r tag; do [ -n "$tag" ] && args+=(-t "$tag"); done <<< "$TAGS"
+          docker buildx imagetools create "${args[@]}" \
+            "$IMAGE@$(cat /tmp/out/amd64.digest)" "$IMAGE@$(cat /tmp/out/arm64.digest)"
 
-      # ── 7. Export amd64 tar.gz ────────────────────────────────────────
-      - name: Export amd64 image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          platforms: linux/amd64
-          outputs: type=docker,dest=/tmp/visualizer-lite-amd64.tar
-          tags: visualizer-lite:${{ github.event.release.tag_name }}
-          push: false
-          cache-from: type=gha
-
-      - name: Compress amd64 image
-        run: gzip /tmp/visualizer-lite-amd64.tar
-
-      # ── 8. Export arm64 tar.gz ────────────────────────────────────────
-      - name: Export arm64 image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          platforms: linux/arm64
-          outputs: type=docker,dest=/tmp/visualizer-lite-arm64.tar
-          tags: visualizer-lite:${{ github.event.release.tag_name }}
-          push: false
-          cache-from: type=gha
-
-      - name: Compress arm64 image
-        run: gzip /tmp/visualizer-lite-arm64.tar
-
-      # ── 9. Attach assets to GitHub Release ───────────────────────────
       - name: Upload release assets
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            /tmp/visualizer-lite-amd64.tar.gz
-            /tmp/visualizer-lite-arm64.tar.gz
+          files: /tmp/out/*.tar.gz
+          fail_on_unmatched_files: true
