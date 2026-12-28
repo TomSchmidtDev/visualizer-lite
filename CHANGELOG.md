@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- Bumped `react-router-dom` to 7.18.8 (ReDoS in route matching, open redirect, CSRF bypass, XSS), `i18next` to 26.7.2 (prototype corruption via `deepExtend`), `ws` to 8.23.4 (memory exhaustion) and `semver` to 7.8.6 / 6.3.2 (ReDoS).
+- Raised the `glob` and `minimatch` overrides to 14.0.9 / 11.0.28 (ignore-pattern bypass, quadratic compile time, memory exhaustion).
+- Dev tooling: `vite` 7.3.8 (remote code execution via a network-exposed dev server).
+- Not yet fixed (requires major upgrades): `effect` and `deepmerge-ts` via `prisma`, `parse5` via `jsdom` (tests only).
+
 ## [1.21.3] - 2026-12-28
 
 ### Fixed
