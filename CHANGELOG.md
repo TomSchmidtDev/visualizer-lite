@@ -5,7 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.22.0] - 2026-12-28
+
+### Changed
+- **Node.js 26**: the Docker image and the tour build now run on Node.js 26 LTS (supported until April 2029); Node.js 22 reaches end of life in April 2027.
 
 ### Security
 - Bumped `react-router-dom` to 7.18.8 (ReDoS in route matching, open redirect, CSRF bypass, XSS), `i18next` to 26.7.2 (prototype corruption via `deepExtend`), `ws` to 8.23.4 (memory exhaustion) and `semver` to 7.8.6 / 6.3.2 (ReDoS).

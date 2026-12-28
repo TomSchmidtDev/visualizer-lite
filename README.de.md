@@ -315,7 +315,7 @@ Die [Advanced REST API](https://github.com/randomcoffeesnob/decent-advanced-rest
 
 | Ebene | Technologie |
 |---|---|
-| **Runtime** | Node.js 22 |
+| **Runtime** | Node.js 26 |
 | **Backend** | TypeScript · Fastify 5 · Prisma 6 (SQLite + FTS5) |
 | **Frontend** | TypeScript · React 19 · Vite 6 · TanStack Query 5 · react-router-dom 7 · i18next |
 | **KI** | Anthropic SDK (`claude-*`) · OpenAI SDK |
@@ -350,7 +350,7 @@ Der Container startet einen einzelnen Node.js-Prozess. Fastify liefert sowohl di
 
 ```mermaid
 graph TB
-    subgraph Container["Docker Container (Node.js 22)"]
+    subgraph Container["Docker Container (Node.js 26)"]
         direction TB
         subgraph Fastify["Fastify"]
             Auth["Auth\n/api/auth"]
