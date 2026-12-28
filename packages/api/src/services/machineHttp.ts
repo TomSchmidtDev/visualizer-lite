@@ -14,8 +14,8 @@ const MAX_REDIRECTS = 5
 /**
  * GET a URL on the espresso machine's tablet.
  *
- * Deliberately not `fetch`: Node 22's fetch always adds a `Sec-Fetch-Mode`
- * header that callers cannot remove. Decaid treats any request carrying a
+ * Deliberately not `fetch`: depending on the Node version (e.g. 22), fetch adds a
+ * `Sec-Fetch-Mode` header that callers cannot remove. Decaid treats any request carrying a
  * `Sec-Fetch-*` header as coming from a browser and answers 403 when it can't
  * tie it to one of its own pages. node:http sends no such headers.
  */
